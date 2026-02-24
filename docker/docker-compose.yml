@@ -1,0 +1,46 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: signaldesk_db
+    environment:
+      POSTGRES_USER: signaldesk
+      POSTGRES_PASSWORD: signaldesk
+      POSTGRES_DB: signaldesk
+    ports:
+      - "5432:5432"
+    volumes:
+      - signaldesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signaldesk -d signaldesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: signaldesk_api
+    environment:
+      DATABASE_URL: postgresql+psycopg://signaldesk:signaldesk@db:5432/signaldesk
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      OPENAI_EMBED_MODEL: ${OPENAI_EMBED_MODEL:-text-embedding-3-large}
+      OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-30}
+      RAG_TOP_K: ${RAG_TOP_K:-8}
+      JIRA_BASE_URL: ${JIRA_BASE_URL:-}
+      JIRA_EMAIL: ${JIRA_EMAIL:-}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+      JIRA_PAT: ${JIRA_PAT:-}
+      JIRA_JQL: ${JIRA_JQL:-project = XYZ ORDER BY updated DESC}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../:/workspace
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  signaldesk_pgdata:
